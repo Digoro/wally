@@ -1,0 +1,67 @@
+export struct UProc {
+    selected: bool,
+    has-icon: bool,
+    ini: string,
+    kind: int,       // 0 section header, 1 group (expandable), 2 child, 3 single
+    open: bool,
+    icon: image,
+    name: string,
+    sub: string,
+    pid: string,
+    cpu: string,
+    mem: string,
+    disk: string,
+    gpu: string,
+    cpu-bg: color,
+    mem-bg: color,
+    disk-bg: color,
+    gpu-bg: color,
+}
+
+export struct UPort {
+    selected: bool,
+    has-icon: bool,
+    ini: string,
+    icon: image,
+    name: string,
+    pid: string,
+    proto: string,
+    local: string,
+    remote: string,
+    state: string,
+    live: bool,
+}
+
+export struct UFile {
+    selected: bool,
+    has-icon: bool,
+    ini: string,
+    icon: image,
+    name: string,
+    pid: string,
+    kind: string,
+    target: string,
+}
+
+export struct URank {
+    has-icon: bool,
+    ini: string,
+    n: string,
+    icon: image,
+    name: string,
+    w: float,
+    v: string,
+}
+
+export struct UCard {
+    value: string,
+    unit: string,
+    pct: float,
+}
+
+export struct UAlert {
+    label: string,
+    desc: string,
+    th: string,
+    on: bool,
+}

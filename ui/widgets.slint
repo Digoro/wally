@@ -1,0 +1,239 @@
+import { T } from "theme.slint";
+
+export component Icon inherits Path {
+    in property <string> d;
+    in property <color> tint: T.muted;
+    in property <length> sz: 18px;
+    in property <length> sw: 1.4px;
+    width: sz;
+    height: sz;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    commands: d;
+    stroke: tint;
+    stroke-width: sw;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+}
+
+export component Dot inherits Rectangle {
+    in property <color> c: T.ok;
+    in property <length> s: 8px;
+    width: s;
+    height: s;
+    border-radius: s / 2;
+    background: c;
+}
+
+export component Pill inherits Rectangle {
+    in property <string> text;
+    in property <color> fg: T.fg2;
+    in property <color> bg: T.mute-bg;
+    preferred-width: lbl.preferred-width + 18px;
+    height: 22px;
+    border-radius: 11px;
+    background: bg;
+    lbl := Text {
+        text: root.text;
+        color: root.fg;
+        font-size: 12px;
+        font-weight: 500;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        width: parent.width;
+        height: parent.height;
+    }
+}
+
+export component Btn inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> danger;
+    callback clicked;
+    preferred-width: lbl.preferred-width + 28px;
+    height: 34px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: primary ? T.accent : T.line3;
+    background: primary ? (ta.has-hover ? #d63d4b : T.accent) : (ta.has-hover ? T.nav-on : transparent);
+    ta := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+    lbl := Text {
+        text: root.text;
+        color: root.primary ? #ffffff : (root.danger ? T.bad : T.fg);
+        font-size: 14px;
+        font-weight: 500;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        width: parent.width;
+        height: parent.height;
+    }
+}
+
+export component Toggle inherits Rectangle {
+    in property <bool> on;
+    callback toggled;
+    width: 38px;
+    height: 22px;
+    border-radius: 11px;
+    background: on ? T.accent : T.line3;
+    animate background { duration: 120ms; }
+    Rectangle {
+        x: root.on ? parent.width - 20px : 2px;
+        y: 2px;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        background: #ffffff;
+        animate x { duration: 120ms; }
+    }
+    TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.toggled(); }
+    }
+}
+
+export component Seg inherits Rectangle {
+    in property <[string]> items;
+    in property <int> current;
+    callback picked(int);
+    background: T.inset;
+    border-radius: 9px;
+    border-width: 1px;
+    border-color: T.line;
+    preferred-width: lay.preferred-width;
+    height: 36px;
+    lay := HorizontalLayout {
+        padding: 3px;
+        spacing: 2px;
+        for it[i] in root.items: Rectangle {
+            preferred-width: t.preferred-width + 28px;
+            border-radius: 7px;
+            background: root.current == i ? T.nav-on : (ta.has-hover ? T.hov : transparent);
+            ta := TouchArea {
+                mouse-cursor: MouseCursor.pointer;
+                clicked => { root.picked(i); }
+            }
+            t := Text {
+                text: it;
+                color: root.current == i ? T.fg : T.muted;
+                font-size: 13px;
+                font-weight: 500;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                width: parent.width;
+                height: parent.height;
+            }
+        }
+    }
+}
+
+export component Search inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    callback edited(string);
+    width: 260px;
+    height: 36px;
+    border-radius: 8px;
+    background: T.inset;
+    border-width: 1px;
+    border-color: ti.has-focus ? T.accent : T.line;
+    Icon { x: 11px; y: 10px; sz: 16px; d: "M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0z M20 20l-4-4"; tint: T.subtle; }
+    ti := TextInput {
+        x: 34px;
+        y: 0px;
+        width: parent.width - 46px;
+        height: parent.height;
+        text <=> root.text;
+        color: T.fg;
+        font-size: 14px;
+        vertical-alignment: center;
+        single-line: true;
+        edited => { root.edited(self.text); }
+    }
+    if root.text == "" : Text {
+        x: 34px;
+        height: parent.height;
+        text: root.placeholder;
+        color: T.subtle;
+        font-size: 14px;
+        vertical-alignment: center;
+    }
+}
+
+export component Card inherits Rectangle {
+    background: T.surface;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: T.line;
+}
+
+// Heat cell: right-aligned mono value over a tinted background.
+export component Heat inherits Rectangle {
+    in property <string> text;
+    in property <color> bg;
+    Rectangle {
+        width: parent.width;
+        height: 26px;
+        y: (parent.height - self.height) / 2;
+        border-radius: 6px;
+        background: root.bg;
+        Text {
+            x: 0;
+            width: parent.width - 8px;
+            height: parent.height;
+            text: root.text;
+            color: T.fg;
+            font-family: T.mono;
+            font-size: 13px;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component MenuItem inherits Rectangle {
+    in property <string> text;
+    in property <bool> danger;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: 30px;
+    border-radius: 6px;
+    background: ta.has-hover && root.enabled ? T.nav-on : transparent;
+    ta := TouchArea { clicked => { if (root.enabled) { root.clicked(); } } }
+    Text {
+        x: 10px;
+        width: parent.width - 20px;
+        height: parent.height;
+        text: root.text;
+        color: !root.enabled ? T.line3 : (root.danger ? T.bad : T.fg);
+        font-size: 13px;
+        vertical-alignment: center;
+    }
+}
+
+export component HeadCell inherits Rectangle {
+    in property <string> text;
+    in property <bool> right;
+    in property <bool> active;
+    in property <bool> desc;
+    in property <bool> sortable: true;
+    callback clicked;
+    ta := TouchArea {
+        enabled: root.sortable;
+        mouse-cursor: root.sortable ? MouseCursor.pointer : MouseCursor.default;
+        clicked => { root.clicked(); }
+    }
+    Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.text + (root.active ? (root.desc ? " ↓" : " ↑") : "");
+        color: root.active ? T.fg : T.muted;
+        font-size: 12px;
+        font-weight: 500;
+        horizontal-alignment: root.right ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+        vertical-alignment: center;
+    }
+}

@@ -1,0 +1,511 @@
+import { T, Ico } from "theme.slint";
+import { Icon, Dot, Btn, Search, MenuItem } from "widgets.slint";
+import { UProc, UPort, UFile, URank, UCard, UAlert } from "types.slint";
+import { ProcsView, PortsView, FilesView, HistoryView, SettingsView } from "views.slint";
+export { T, UProc, UPort, UFile, URank, UCard, UAlert }
+
+component NavItem inherits Rectangle {
+    in property <string> label;
+    in property <string> d;
+    in property <bool> active;
+    callback clicked;
+    height: 36px;
+    border-radius: 8px;
+    background: active ? T.nav-on : (ta.has-hover ? T.hov : transparent);
+    ta := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+    if root.active: Rectangle {
+        x: 0;
+        y: 9px;
+        width: 3px;
+        height: 18px;
+        border-radius: 2px;
+        background: T.accent;
+    }
+    Icon { x: 10px; y: 9px; d: root.d; tint: root.active ? T.fg : T.muted; }
+    Text {
+        x: 38px;
+        height: parent.height;
+        text: root.label;
+        color: root.active ? T.fg : T.muted;
+        font-size: 14px;
+        font-weight: 500;
+        vertical-alignment: center;
+    }
+}
+
+component CapBtn inherits Rectangle {
+    in property <string> d;
+    in property <bool> close;
+    callback clicked;
+    width: 46px;
+    background: ta.has-hover ? (root.close ? #e81123 : T.nav-on) : transparent;
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        d: root.d;
+        sz: 14px;
+        sw: 1.2px;
+        tint: root.close && ta.has-hover ? #ffffff : T.fg2;
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+component Grip inherits TouchArea {
+    in property <int> dir;
+    callback grab(int);
+    pointer-event(e) => {
+        if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { root.grab(root.dir); }
+    }
+}
+
+component NavGroup inherits Text {
+    color: T.subtle;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    height: 20px;
+}
+
+export component AppWindow inherits Window {
+    title: "Wally";
+    icon: @image-url("../assets/wally-256.png");
+    preferred-width: 1160px;
+    preferred-height: 680px;
+    min-width: 960px;
+    min-height: 560px;
+    background: T.bg;
+    no-frame: true;
+
+    in property <int> view;                 // 0 procs, 1 ports, 2 files, 3 history, 4 settings
+    in property <bool> elevated;
+    in property <string> status;            // e.g. "수집 중 · 1.5초"
+    in-out property <string> query;
+    in property <string> query-hint;
+    init => { keys.focus(); }
+
+    // processes
+    in property <[UProc]> procs;
+    in property <[UCard]> cards;
+    in property <int> sort-col;
+    in property <bool> sort-desc;
+    // ports
+    in property <[UPort]> ports;
+    // files
+    in property <[UFile]> files;
+    in property <[string]> chips;
+    in property <bool> files-free;
+    // history
+    in property <int> h-range;
+    in property <int> h-metric;
+    in property <string> h-cpu;
+    in property <string> h-mem;
+    in property <string> h-disk;
+    in property <string> h-gpu;
+    in property <[string]> h-xlabels;
+    in property <float> h-sel-a: -1;
+    in property <float> h-sel-b: -1;
+    in property <bool> h-has-data;
+    in property <string> h-caption;
+    in property <bool> h-hover-on;
+    in property <float> h-hover-x;
+    in property <string> h-tip;
+    in property <string> h-rank-title;
+    in property <string> h-rank-sub;
+    in property <[URank]> h-rank;
+    in property <string> h-stats-title;
+    in property <[string]> h-stats;
+    // settings
+    in property <int> s-interval;
+    in property <int> s-retention;
+    in property <[UAlert]> s-alerts;
+    // toast
+    in property <bool> toast-on;
+    in property <string> toast-title;
+    in property <string> toast-msg;
+    // row menu
+    in property <int> menu-kind;            // 0 procs, 1 ports, 2 files
+    in property <bool> menu-group;
+    in property <bool> menu-has-exe: true;
+    in property <bool> menu-has-target: true;
+    in property <bool> menu-can-act: true;
+
+    callback nav(int);
+    callback search(string);
+    callback sort(int);
+    callback toggle-group(int);
+    callback row-menu(int, int);
+    callback menu-action(int);
+    callback pick-files();
+    callback clear-targets();
+    callback rescan();
+    callback remove-chip(int);
+    callback h-pick-range(int);
+    callback h-pick-metric(int);
+    callback h-chart-click(float);
+    callback h-chart-hover(float);
+    callback h-chart-leave();
+    callback h-clear-sel();
+    callback set-theme(bool);
+    callback set-interval(int);
+    callback set-retention(int);
+    callback clear-history();
+    callback alert-toggle(int);
+    callback alert-delta(int, int);
+    callback elevate();
+    callback toast-dismiss();
+    callback win-drag();
+    callback win-min();
+    callback win-max();
+    callback win-close();
+    callback win-resize(int);
+    in property <bool> maximized;
+    callback select(int);
+    callback key-delete();
+    callback key-refresh();
+    callback key-move(int);
+    callback key-enter();
+    in property <int> scroll-to;
+    in property <int> scroll-nonce;
+
+    // Window-level keyboard handling. Row clicks give this scope the focus back, so Delete in the
+    // search box still edits text instead of killing the selected process.
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.F5) { root.key-refresh(); return accept; }
+            if (root.view > 2) { return reject; }
+            if (e.text == Key.Delete) { root.key-delete(); return accept; }
+            if (e.text == Key.UpArrow) { root.key-move(-1); return accept; }
+            if (e.text == Key.DownArrow) { root.key-move(1); return accept; }
+            if (e.text == Key.Return) { root.key-enter(); return accept; }
+            reject
+        }
+    }
+
+    property <length> menu-x;
+    property <length> menu-y;
+
+    VerticalLayout {
+    // ---------------------------------------------------------- title bar (drawn here so it follows the theme)
+    Rectangle {
+        height: 34px;
+        background: T.side;
+        Rectangle { y: parent.height - 1px; height: 1px; background: T.line; }
+        TouchArea {
+            double-clicked => { root.win-max(); }
+            pointer-event(e) => {
+                if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { root.win-drag(); }
+            }
+        }
+        Image { x: 12px; y: 9px; width: 16px; height: 16px; source: @image-url("../assets/wally-256.png"); }
+        Text { x: 36px; height: parent.height; text: "Wally"; color: T.muted; font-size: 12px; vertical-alignment: center; }
+        HorizontalLayout {
+            alignment: end;
+            padding-bottom: 1px;
+            CapBtn { d: "M5 12h14"; clicked => { root.win-min(); } }
+            CapBtn { d: root.maximized ? "M8 8h11v11H8z M5 15V5h10" : "M5 5h14v14H5z"; clicked => { root.win-max(); } }
+            CapBtn { d: Ico.x; close: true; clicked => { root.win-close(); } }
+        }
+    }
+
+    HorizontalLayout {
+        vertical-stretch: 1;
+        // ---------------------------------------------------------- sidebar
+        Rectangle {
+            width: 232px;
+            background: T.side;
+            Rectangle { x: parent.width - 1px; width: 1px; background: T.line; }
+            VerticalLayout {
+                padding-top: 20px;
+                padding-bottom: 20px;
+                padding-left: 14px;
+                padding-right: 15px;
+                spacing: 20px;
+                HorizontalLayout {
+                    spacing: 10px;
+                    padding-left: 8px;
+                    Rectangle {
+                        width: 34px;
+                        Image { source: @image-url("../assets/wally-256.png"); width: 34px; height: 34px; y: (parent.height - self.height) / 2; }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Text { text: "Wally"; color: T.fg; font-size: 17px; font-weight: 600; }
+                        Text { text: "작업 관리자"; color: T.subtle; font-size: 12px; }
+                    }
+                }
+                VerticalLayout {
+                    spacing: 14px;
+                    VerticalLayout {
+                        spacing: 2px;
+                        NavGroup { text: "  모니터링"; }
+                        NavItem { label: "프로세스"; d: Ico.activity; active: root.view == 0; clicked => { root.nav(0); } }
+                        NavItem { label: "포트"; d: Ico.ports; active: root.view == 1; clicked => { root.nav(1); } }
+                        NavItem { label: "파일 점유"; d: Ico.lock; active: root.view == 2; clicked => { root.nav(2); } }
+                    }
+                    VerticalLayout {
+                        spacing: 2px;
+                        NavGroup { text: "  분석"; }
+                        NavItem { label: "기록"; d: Ico.clock; active: root.view == 3; clicked => { root.nav(3); } }
+                    }
+                    VerticalLayout {
+                        spacing: 2px;
+                        NavGroup { text: "  시스템"; }
+                        NavItem { label: "설정"; d: Ico.sliders; active: root.view == 4; clicked => { root.nav(4); } }
+                    }
+                }
+                Rectangle { vertical-stretch: 1; }
+                Rectangle {
+                    border-radius: 12px;
+                    border-width: 1px;
+                    border-color: T.line;
+                    background: T.inset;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Rectangle { width: 8px; Dot { c: root.elevated ? T.ok : T.warn; y: (parent.height - self.height) / 2; } }
+                            Text { text: root.elevated ? "관리자 권한으로 실행 중" : "일반 권한으로 실행 중"; color: T.fg; font-size: 13px; font-weight: 500; vertical-alignment: center; }
+                        }
+                        Text {
+                            text: root.elevated ? "시스템 프로세스도 종료하거나 일시 중지할 수 있어요." : "시스템 프로세스를 종료하거나 일시 중지하려면 관리자 권한이 필요해요.";
+                            color: T.muted;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                        if !root.elevated: Btn { text: "관리자로 재시작"; height: 32px; clicked => { root.elevate(); } }
+                    }
+                }
+            }
+        }
+
+        // ---------------------------------------------------------- content
+        VerticalLayout {
+            horizontal-stretch: 1;
+            Rectangle {
+                height: 65px;
+                Rectangle { y: parent.height - 1px; height: 1px; background: T.line; }
+                HorizontalLayout {
+                    padding-left: 24px;
+                    padding-right: 24px;
+                    spacing: 12px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: ["프로세스", "포트", "파일 점유", "기록", "설정"][root.view];
+                        color: T.fg;
+                        font-size: 18px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                    if root.view <= 1: Rectangle {
+                        width: 260px;
+                        Search {
+                            y: (parent.height - self.height) / 2;
+                            text <=> root.query;
+                            placeholder: root.query-hint;
+                            edited(t) => { root.search(t); }
+                        }
+                    }
+                    Rectangle {
+                        width: pill.preferred-width + 42px;
+                        Rectangle {
+                            y: (parent.height - self.height) / 2;
+                            height: 28px;
+                            border-radius: 14px;
+                            background: T.ok-bg;
+                            Dot { x: 12px; y: 10px; s: 7px; c: T.ok; }
+                            pill := Text {
+                                x: 27px;
+                                height: parent.height;
+                                text: root.status;
+                                color: T.ok;
+                                font-size: 13px;
+                                font-weight: 500;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                clip: true;
+                if root.view == 0: ProcsView {
+                    rows: root.procs;
+                    cards: root.cards;
+                    sort-col: root.sort-col;
+                    sort-desc: root.sort-desc;
+                    sort(c) => { root.sort(c); }
+                    scroll-to: root.scroll-to;
+                    scroll-nonce: root.scroll-nonce;
+                    select(i) => { root.select(i); keys.focus(); }
+                    toggle(i) => { root.toggle-group(i); }
+                    menu(i, x, y) => { root.open-menu(0, i, x, y); }
+                }
+                if root.view == 1: PortsView {
+                    rows: root.ports;
+                    scroll-to: root.scroll-to;
+                    scroll-nonce: root.scroll-nonce;
+                    select(i) => { root.select(i); keys.focus(); }
+                    sort-col: root.sort-col;
+                    sort-desc: root.sort-desc;
+                    sort(c) => { root.sort(c); }
+                    menu(i, x, y) => { root.open-menu(1, i, x, y); }
+                }
+                if root.view == 2: FilesView {
+                    rows: root.files;
+                    scroll-to: root.scroll-to;
+                    scroll-nonce: root.scroll-nonce;
+                    select(i) => { root.select(i); keys.focus(); }
+                    chips: root.chips;
+                    free: root.files-free;
+                    sort-col: root.sort-col;
+                    sort-desc: root.sort-desc;
+                    sort(c) => { root.sort(c); }
+                    pick => { root.pick-files(); }
+                    clear => { root.clear-targets(); }
+                    rescan => { root.rescan(); }
+                    remove-chip(i) => { root.remove-chip(i); }
+                    menu(i, x, y) => { root.open-menu(2, i, x, y); }
+                }
+                if root.view == 3: HistoryView {
+                    range: root.h-range;
+                    metric: root.h-metric;
+                    p-cpu: root.h-cpu;
+                    p-mem: root.h-mem;
+                    p-disk: root.h-disk;
+                    p-gpu: root.h-gpu;
+                    xlabels: root.h-xlabels;
+                    sel-a: root.h-sel-a;
+                    sel-b: root.h-sel-b;
+                    has-data: root.h-has-data;
+                    caption: root.h-caption;
+                    hover-on: root.h-hover-on;
+                    hover-x: root.h-hover-x;
+                    tip: root.h-tip;
+                    rank-title: root.h-rank-title;
+                    rank-sub: root.h-rank-sub;
+                    rank: root.h-rank;
+                    stats-title: root.h-stats-title;
+                    stats: root.h-stats;
+                    pick-range(i) => { root.h-pick-range(i); }
+                    pick-metric(i) => { root.h-pick-metric(i); }
+                    chart-click(f) => { root.h-chart-click(f); }
+                    chart-hover(f) => { root.h-chart-hover(f); }
+                    chart-leave => { root.h-chart-leave(); }
+                    clear-sel => { root.h-clear-sel(); }
+                }
+                if root.view == 4: SettingsView {
+                    dark: T.dark;
+                    interval: root.s-interval;
+                    retention: root.s-retention;
+                    alerts: root.s-alerts;
+                    elevated: root.elevated;
+                    theme(d) => { root.set-theme(d); }
+                    set-interval(i) => { root.set-interval(i); }
+                    set-retention(i) => { root.set-retention(i); }
+                    clear-hist => { root.clear-history(); }
+                    alert-toggle(i) => { root.alert-toggle(i); }
+                    alert-delta(i, d) => { root.alert-delta(i, d); }
+                    elevate => { root.elevate(); }
+                }
+            }
+        }
+    }
+
+    }
+
+    // ---------------------------------------------------------- resize grips (frameless window)
+    if !root.maximized: Rectangle {
+        Grip { x: 0; y: 10px; width: 5px; height: parent.height - 20px; dir: 0; mouse-cursor: MouseCursor.ew-resize; grab(d) => { root.win-resize(d); } }
+        Grip { x: parent.width - 5px; y: 10px; width: 5px; height: parent.height - 20px; dir: 1; mouse-cursor: MouseCursor.ew-resize; grab(d) => { root.win-resize(d); } }
+        Grip { x: 10px; y: 0; width: parent.width - 20px; height: 4px; dir: 2; mouse-cursor: MouseCursor.ns-resize; grab(d) => { root.win-resize(d); } }
+        Grip { x: 10px; y: parent.height - 5px; width: parent.width - 20px; height: 5px; dir: 3; mouse-cursor: MouseCursor.ns-resize; grab(d) => { root.win-resize(d); } }
+        Grip { x: 0; y: 0; width: 10px; height: 10px; dir: 4; mouse-cursor: MouseCursor.nwse-resize; grab(d) => { root.win-resize(d); } }
+        Grip { x: parent.width - 10px; y: 0; width: 10px; height: 10px; dir: 5; mouse-cursor: MouseCursor.nesw-resize; grab(d) => { root.win-resize(d); } }
+        Grip { x: 0; y: parent.height - 10px; width: 10px; height: 10px; dir: 6; mouse-cursor: MouseCursor.nesw-resize; grab(d) => { root.win-resize(d); } }
+        Grip { x: parent.width - 10px; y: parent.height - 10px; width: 10px; height: 10px; dir: 7; mouse-cursor: MouseCursor.nwse-resize; grab(d) => { root.win-resize(d); } }
+    }
+
+    // ---------------------------------------------------------- toast
+    if root.toast-on: Rectangle {
+        x: parent.width - self.width - 24px;
+        y: parent.height - self.height - 24px;
+        width: max(tl.preferred-width, tm.preferred-width) + 58px;
+        height: 62px;
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: T.line;
+        background: T.surface;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #00000040;
+        drop-shadow-offset-y: 8px;
+        Dot { x: 14px; y: 27px; c: T.warn; }
+        tl := Text { x: 34px; y: 10px; text: root.toast-title; color: T.fg; font-size: 14px; font-weight: 500; }
+        tm := Text { x: 34px; y: 32px; text: root.toast-msg; color: T.muted; font-size: 12px; }
+        TouchArea { clicked => { root.toast-dismiss(); } }
+    }
+
+    // ---------------------------------------------------------- row menu
+    function open-menu(kind: int, row: int, x: length, y: length) {
+        root.menu-x = max(8px, min(x, root.width - 224px));
+        root.menu-y = max(8px, min(y, root.height - 392px));
+        root.row-menu(kind, row);
+        menu.show();
+    }
+
+    menu := PopupWindow {
+        x: root.menu-x;
+        y: root.menu-y;
+        width: 212px;
+        height: lay.preferred-height + 14px;
+        Rectangle {
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: T.line;
+            background: T.surface;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: #00000050;
+            drop-shadow-offset-y: 8px;
+            lay := VerticalLayout {
+                padding: 6px;
+                spacing: 1px;
+                MenuItem { text: root.menu-group ? "그룹 전체 종료" : "프로세스 종료"; danger: true; enabled: root.menu-can-act; clicked => { root.menu-action(1); } }
+                MenuItem { text: "일시 중지"; enabled: root.menu-can-act; clicked => { root.menu-action(2); } }
+                MenuItem { text: "재개"; enabled: root.menu-can-act; clicked => { root.menu-action(3); } }
+                Rectangle {
+                    height: 32px;
+                    Text { x: 10px; height: parent.height; text: "우선순위"; color: T.subtle; font-size: 12px; vertical-alignment: center; }
+                    HorizontalLayout {
+                        alignment: end;
+                        spacing: 4px;
+                        padding-right: 4px;
+                        for p[i] in ["낮음", "보통", "높음"]: Rectangle {
+                            width: pt.preferred-width + 16px;
+                            height: 22px;
+                            y: 5px;
+                            border-radius: 11px;
+                            background: pa.has-hover && root.menu-can-act ? T.nav-on : T.mute-bg;
+                            pa := TouchArea { clicked => { if (root.menu-can-act) { root.menu-action(41 + i); } } }
+                            pt := Text { width: parent.width; height: parent.height; text: p; color: T.fg2; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                    }
+                }
+                Rectangle { height: 9px; Rectangle { y: 4px; height: 1px; background: T.line; } }
+                MenuItem { text: "파일 위치 열기"; enabled: root.menu-has-exe; clicked => { root.menu-action(5); } }
+                MenuItem { text: "경로 복사"; enabled: root.menu-has-exe; clicked => { root.menu-action(6); } }
+                MenuItem { text: "이름 복사"; clicked => { root.menu-action(8); } }
+                MenuItem { text: "PID 복사"; enabled: root.menu-can-act; clicked => { root.menu-action(7); } }
+                if root.menu-kind == 1: Rectangle { height: 9px; Rectangle { y: 4px; height: 1px; background: T.line; } }
+                if root.menu-kind == 1: MenuItem { text: "로컬 주소 복사"; clicked => { root.menu-action(9); } }
+                if root.menu-kind == 1: MenuItem { text: "원격 주소 복사"; clicked => { root.menu-action(10); } }
+                if root.menu-kind == 2: Rectangle { height: 9px; Rectangle { y: 4px; height: 1px; background: T.line; } }
+                if root.menu-kind == 2: MenuItem { text: "대상 위치 열기"; enabled: root.menu-has-target; clicked => { root.menu-action(11); } }
+                if root.menu-kind == 2: MenuItem { text: "대상 목록에서 제거"; enabled: root.menu-has-target; clicked => { root.menu-action(12); } }
+            }
+        }
+    }
+}
