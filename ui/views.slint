@@ -461,6 +461,11 @@ export component HistoryView inherits ScrollView {
     in property <string> p-mem;
     in property <string> p-disk;
     in property <string> p-gpu;
+    // Path keeps its viewbox aspect ratio, so the viewbox width follows the chart's aspect (set by the same pass that built the paths).
+    in property <float> vbw: 4000;
+    out property <float> aspect: chart.width / max(chart.height, 1px);
+    callback aspect-changed(float);
+    changed aspect => { root.aspect-changed(root.aspect); }
     in property <[string]> xlabels;
     in property <float> sel-a: -1;
     in property <float> sel-b: -1;
@@ -518,7 +523,7 @@ export component HistoryView inherits ScrollView {
                         }
                     }
                 }
-                Rectangle {
+                chart := Rectangle {
                     height: 220px;
                     border-radius: 10px;
                     border-width: 1px;
@@ -529,12 +534,12 @@ export component HistoryView inherits ScrollView {
                     if root.sel-a >= 0: Rectangle {
                         x: parent.width * root.sel-a;
                         width: parent.width * (root.sel-b - root.sel-a);
-                        background: #e8485529;
+                        background: #ff3d6329;
                     }
-                    if root.has-data: Path { width: parent.width; height: parent.height; viewbox-width: 1000; viewbox-height: 1000; commands: root.p-gpu; stroke: T.c-gpu; stroke-width: 1.5px; stroke-line-join: round; }
-                    if root.has-data: Path { width: parent.width; height: parent.height; viewbox-width: 1000; viewbox-height: 1000; commands: root.p-disk; stroke: T.c-disk; stroke-width: 1.5px; stroke-line-join: round; }
-                    if root.has-data: Path { width: parent.width; height: parent.height; viewbox-width: 1000; viewbox-height: 1000; commands: root.p-mem; stroke: T.c-mem; stroke-width: 2px; stroke-line-join: round; }
-                    if root.has-data: Path { width: parent.width; height: parent.height; viewbox-width: 1000; viewbox-height: 1000; commands: root.p-cpu; stroke: T.c-cpu; stroke-width: 2px; stroke-line-join: round; }
+                    if root.has-data: Path { width: parent.width; height: parent.height; viewbox-width: root.vbw; viewbox-height: 1000; commands: root.p-gpu; stroke: T.c-gpu; stroke-width: 1.5px; stroke-line-join: round; }
+                    if root.has-data: Path { width: parent.width; height: parent.height; viewbox-width: root.vbw; viewbox-height: 1000; commands: root.p-disk; stroke: T.c-disk; stroke-width: 1.5px; stroke-line-join: round; }
+                    if root.has-data: Path { width: parent.width; height: parent.height; viewbox-width: root.vbw; viewbox-height: 1000; commands: root.p-mem; stroke: T.c-mem; stroke-width: 2px; stroke-line-join: round; }
+                    if root.has-data: Path { width: parent.width; height: parent.height; viewbox-width: root.vbw; viewbox-height: 1000; commands: root.p-cpu; stroke: T.c-cpu; stroke-width: 2px; stroke-line-join: round; }
                     if !root.has-data: Text {
                         width: parent.width;
                         height: parent.height;

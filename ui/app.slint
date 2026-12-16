@@ -1,3 +1,5 @@
+import "../assets/fonts/Pretendard-Regular.ttf";
+import "../assets/fonts/Pretendard-Bold.ttf";
 import { T, Ico } from "theme.slint";
 import { Icon, Dot, Btn, Search, MenuItem } from "widgets.slint";
 import { UProc, UPort, UFile, URank, UCard, UAlert } from "types.slint";
@@ -71,6 +73,7 @@ component NavGroup inherits Text {
 
 export component AppWindow inherits Window {
     title: "Wally";
+    default-font-family: "Pretendard";
     icon: @image-url("../assets/wally-256.png");
     preferred-width: 1160px;
     preferred-height: 680px;
@@ -100,6 +103,8 @@ export component AppWindow inherits Window {
     // history
     in property <int> h-range;
     in property <int> h-metric;
+    in-out property <float> h-aspect: 4;
+    in property <float> h-vbw: 4000;
     in property <string> h-cpu;
     in property <string> h-mem;
     in property <string> h-disk;
@@ -199,7 +204,7 @@ export component AppWindow inherits Window {
                 if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { root.win-drag(); }
             }
         }
-        Image { x: 12px; y: 9px; width: 16px; height: 16px; source: @image-url("../assets/wally-256.png"); }
+        Image { x: 12px; y: 9px; width: 16px; height: 16px; source: @image-url("../assets/mark.svg"); }
         Text { x: 36px; height: parent.height; text: "Wally"; color: T.muted; font-size: 12px; vertical-alignment: center; }
         HorizontalLayout {
             alignment: end;
@@ -223,18 +228,12 @@ export component AppWindow inherits Window {
                 padding-left: 14px;
                 padding-right: 15px;
                 spacing: 20px;
-                HorizontalLayout {
-                    spacing: 10px;
+                VerticalLayout {
+                    spacing: 2px;
                     padding-left: 8px;
-                    Rectangle {
-                        width: 34px;
-                        Image { source: @image-url("../assets/wally-256.png"); width: 34px; height: 34px; y: (parent.height - self.height) / 2; }
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        Text { text: "Wally"; color: T.fg; font-size: 17px; font-weight: 600; }
-                        Text { text: "작업 관리자"; color: T.subtle; font-size: 12px; }
-                    }
+                    // wordmark is outlined Outfit SemiBold (docs/BRAND.md); white variant on dark.
+                    Image { source: T.dark ? @image-url("../assets/logo-dark.svg") : @image-url("../assets/logo.svg"); height: 36px; width: 97px; }
+                    Text { text: "작업 관리자 · 경량·고기능"; color: T.subtle; font-size: 11px; }
                 }
                 VerticalLayout {
                     spacing: 14px;
@@ -378,6 +377,8 @@ export component AppWindow inherits Window {
                     p-mem: root.h-mem;
                     p-disk: root.h-disk;
                     p-gpu: root.h-gpu;
+                    vbw: root.h-vbw;
+                    aspect-changed(x) => { root.h-aspect = x; }
                     xlabels: root.h-xlabels;
                     sel-a: root.h-sel-a;
                     sel-b: root.h-sel-b;

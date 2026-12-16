@@ -672,13 +672,16 @@ impl App {
             }
             out
         };
+        let aspect = ui.get_h_aspect().clamp(1.0, 20.0);
+        let vbw = 1000.0 * aspect;
+        ui.set_h_vbw(vbw);
         let path = |k: usize, top: f32| -> String {
             let mut s = String::new();
             let mut pen = false;
             for (i, v) in self.hist_series.iter().enumerate() {
                 match v {
                     Some(v) => {
-                        let x = 1000.0 * (i as f32 + 0.5) / n as f32;
+                        let x = vbw * (i as f32 + 0.5) / n as f32;
                         let y = 1000.0 - 1000.0 * (v[k] / top).clamp(0.0, 1.0);
                         s.push_str(&format!("{}{:.1} {:.1} ", if pen { "L" } else { "M" }, x, y));
                         pen = true;
