@@ -13,6 +13,10 @@ Wally는 프로세스별 CPU·메모리·디스크·GPU 사용량에 더해, **�
 
 ![프로세스](docs/screenshots/processes.png)
 
+## 다운로드
+
+[**최신 릴리즈에서 wally.exe 받기**](https://github.com/Digoro/wally/releases/latest) — 받은 파일을 실행하면 바로 시작합니다. 직접 빌드하려면 아래 [설치와 실행](#설치와-실행)을 참고하세요.
+
 ## 기능
 
 ### 프로세스
