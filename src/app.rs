@@ -310,12 +310,13 @@ impl App {
         self.cfg.dark
     }
 
-    fn filter(&self) -> String {
-        match self.view {
-            0 => self.filters[0].to_lowercase(),
-            1 => self.filters[1].to_lowercase(),
+    /// Search terms: split on commas/whitespace; a row matches if it contains ANY term.
+    fn filter(&self) -> Vec<String> {
+        let raw = match self.view {
+            0 | 1 => self.filters[self.view as usize].to_lowercase(),
             _ => String::new(),
-        }
+        };
+        raw.split(|c: char| c == ',' || c == ';' || c.is_whitespace()).filter(|t| !t.is_empty()).map(String::from).collect()
     }
 
     fn apply_frame(&self) {
@@ -340,7 +341,11 @@ impl App {
             .snap
             .rows
             .iter()
-            .filter(|r| needle.is_empty() || r.name.to_lowercase().contains(&needle) || r.pid.to_string().contains(&needle))
+            .filter(|r| needle.is_empty() || {
+                let n = r.name.to_lowercase();
+                let p = r.pid.to_string();
+                needle.iter().any(|t| n.contains(t.as_str()) || p.contains(t.as_str()))
+            })
             .collect();
         // A program counts as an "app" if any of its processes owns a window.
         let app_names: HashSet<String> = filtered.iter().filter(|r| r.app).map(|r| r.name.to_lowercase()).collect();
@@ -394,7 +399,7 @@ impl App {
             }
         }
         if !needle.is_empty() {
-            rows.retain(|r| r.hay.contains(&needle));
+            rows.retain(|r| needle.iter().any(|t| r.hay.contains(t.as_str())));
         }
         let (col, desc) = self.gsort[(self.view - 1) as usize];
         let ports = self.view == 1;
@@ -604,7 +609,7 @@ impl App {
         }
         ui.set_view(v);
         ui.set_query(if v <= 1 { self.filters[v as usize].clone().into() } else { SharedString::default() });
-        ui.set_query_hint(if v == 0 { "프로세스 이름, PID 검색" } else { "포트 번호 또는 프로세스" }.into());
+        ui.set_query_hint(if v == 0 { "프로세스 이름, PID 검색 (쉼표/공백으로 다중)" } else { "포트 번호 또는 프로세스" }.into());
         self.push_sort(ui);
         self.refresh(ui);
     }
@@ -1419,7 +1424,7 @@ pub fn run() {
 
     let elevated = ops::is_elevated();
     ui.set_elevated(elevated);
-    ui.set_query_hint("프로세스 이름, PID 검색".into());
+    ui.set_query_hint("프로세스 이름, PID 검색 (쉼표/공백으로 다중)".into());
 
     // the collector is started after the event loop is running (it posts back into it)
     let shared = collector::new_shared(cfg.interval_ms, settings::retention_secs(cfg.retention));
