@@ -609,7 +609,7 @@ impl App {
         }
         ui.set_view(v);
         ui.set_query(if v <= 1 { self.filters[v as usize].clone().into() } else { SharedString::default() });
-        ui.set_query_hint(if v == 0 { "프로세스 이름, PID 검색 (쉼표/공백으로 다중)" } else { "포트 번호 또는 프로세스" }.into());
+        ui.set_query_hint(if v == 0 { "이름, PID 검색" } else { "포트 번호 또는 프로세스" }.into());
         self.push_sort(ui);
         self.refresh(ui);
     }
@@ -1424,7 +1424,7 @@ pub fn run() {
 
     let elevated = ops::is_elevated();
     ui.set_elevated(elevated);
-    ui.set_query_hint("프로세스 이름, PID 검색 (쉼표/공백으로 다중)".into());
+    ui.set_query_hint("이름, PID 검색".into());
 
     // the collector is started after the event loop is running (it posts back into it)
     let shared = collector::new_shared(cfg.interval_ms, settings::retention_secs(cfg.retention));
